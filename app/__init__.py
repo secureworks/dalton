@@ -3,7 +3,12 @@ import os
 
 from flask import Flask
 
-from app.dalton import dalton_blueprint, ensure_rulesets_exist, setup_dalton_logging
+from app.dalton import (
+    dalton_blueprint,
+    ensure_rulesets_exist,
+    remove_shared_custom_zeek_scripts,
+    setup_dalton_logging,
+)
 from app.flowsynth import flowsynth_blueprint, setup_flowsynth_logging
 
 __version__ = "5.0.1"
@@ -22,6 +27,7 @@ def create_app(test_config=None):
         setup_dalton_logging()
         setup_flowsynth_logging()
         ensure_rulesets_exist()
+        remove_shared_custom_zeek_scripts()
 
     # register modules
     #

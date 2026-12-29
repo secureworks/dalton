@@ -100,6 +100,10 @@ try:
     RULECAT_SCRIPT = dalton_config.get("dalton", "rulecat_script")
     MAX_PCAP_FILES = dalton_config.getint("dalton", "max_pcap_files")
     ENABLE_QUEUE_CLEARING = dalton_config.getboolean("dalton", "enable_queue_clearing")
+    # off unless explicitly enabled, including when dalton.conf predates the option
+    ENABLE_CUSTOM_ZEEK_SCRIPTS = dalton_config.getboolean(
+        "dalton", "enable_custom_zeek_scripts", fallback=False
+    )
     # Suricata rule syntax checking (optional; the linter container is a
     # convenience, not a dependency - the controller fails open if it's
     # unreachable). dalton.conf is the single source of truth: an absent or
@@ -177,6 +181,19 @@ def ensure_rulesets_exist():
             except Exception as e:
                 logger.info("Unable to download ruleset for %s" % engine)
                 logger.debug("Exception: %s" % e)
+
+
+def remove_shared_custom_zeek_scripts():
+    """Remove custom Zeek scripts left behind by Dalton <= 5.0.1.
+
+    Those versions wrote user submitted scripts to the directory containing
+    the scripts that Zeek agents load for every job.
+    """
+    for name in ["uiupload.zeek", "uiwrite.zeek"]:
+        path = os.path.join(SCRIPT_STORAGE_PATH, name)
+        if os.path.isfile(path):
+            logger.warning("Removing shared custom Zeek script '%s'" % path)
+            os.unlink(path)
 
 
 # check for sane timeout values
@@ -1444,6 +1461,7 @@ def page_coverage_jid(jid, error=None):
         sensors=sensors,
         fspcap=None,
         max_pcaps=MAX_PCAP_FILES,
+        enable_custom_zeek_scripts=ENABLE_CUSTOM_ZEEK_SCRIPTS,
         manifest=manifest,
         custom_rules=custom_rules,
     )
@@ -1557,6 +1575,7 @@ def page_coverage_default(sensor_tech, error=None):
         sensors=sensors,
         fspcap=fspcap,
         max_pcaps=MAX_PCAP_FILES,
+        enable_custom_zeek_scripts=ENABLE_CUSTOM_ZEEK_SCRIPTS,
     )
 
 
@@ -1892,6 +1911,18 @@ def page_coverage_summary():
     # user submitting a job to Dalton via the web interface
     redis = get_redis()
 
+    # custom Zeek scripts can run arbitrary commands on the agent
+    if not ENABLE_CUSTOM_ZEEK_SCRIPTS and (
+        request.form.get("optionCustomScript")
+        or request.form.get("optionCustomScriptfile")
+    ):
+        logger.error("Custom Zeek script submitted but the feature is not enabled.")
+        return render_template(
+            "/dalton/error.html",
+            jid="",
+            msg=["Custom Zeek scripts are not enabled on this Dalton Controller."],
+        )
+
     verify_temp_storage_path()
     digest = hashlib.md5()
 
@@ -1931,29 +1962,20 @@ def page_coverage_summary():
             }
         )
 
-    # zeek-customscript
-    uiupload_file_path = os.path.join(SCRIPT_STORAGE_PATH, "uiupload.zeek")
-    if os.path.isfile(uiupload_file_path):
-        os.remove(uiupload_file_path)
-
+    # custom Zeek scripts; these go in the job zip file so that they are only
+    # used for this job. The agent expects these filenames.
+    zeek_scripts = {}
     file = request.files.get("zeek-custom")
-    checkbox_value1 = request.form.get("optionCustomScriptfile")
     bCustomscriptfile = False
-    if file and checkbox_value1:
+    if file and request.form.get("optionCustomScriptfile"):
         bCustomscriptfile = True
-        file.save(uiupload_file_path)
+        zeek_scripts["uiupload.zeek"] = file.read()
 
-    uiwrite_file_path = os.path.join(SCRIPT_STORAGE_PATH, "uiwrite.zeek")
-    checkbox_value = request.form.get("optionCustomScript")
     custom_script = request.form.get("custom_script", "")
-    if not checkbox_value or not custom_script:
-        if os.path.isfile(uiwrite_file_path):
-            os.remove(uiwrite_file_path)
     bCustomscriptwrite = False
-    if checkbox_value and custom_script:
+    if custom_script and request.form.get("optionCustomScript"):
         bCustomscriptwrite = True
-        with open(uiwrite_file_path, "w") as file:
-            file.write(custom_script)
+        zeek_scripts["uiwrite.zeek"] = custom_script
 
     bSplitCap = False
     try:
@@ -3074,6 +3096,8 @@ def page_coverage_summary():
                 except Exception as e:
                     logger.exception("Problem adding custom rules: %s", e)
                     pass
+                for name, script in zeek_scripts.items():
+                    zf.writestr(name, script)
                 vars_file = None
                 if vars_file is not None:
                     zf.write(vars_file, arcname="variables.conf")

@@ -445,6 +445,7 @@
                             <div style="display:block;width:100%;padding:0;margin-bottom:5px;margin-top:25px;font-size:21px;line-height:40px;color:#333;border:0;border-top:1px solid #e5e5e5">
                                 Custom Scripts
                             </div>
+                            {% if enable_custom_zeek_scripts %}
                             <label class="checkbox">
                                 <input type="checkbox" name="optionCustomScriptfile" id="optionScriptCustomfile" value="scriptfile" {% if manifest and manifest['custom-script-file'] %} checked{% endif %}>
                                 Upload custom script file
@@ -464,6 +465,9 @@
                             <span id="custom_script">
                                 <textarea rows='10' class='span'; style='margin-left:0;' name="custom_script" placeholder='event zeek_init() { print "Hello World!"; }'>{% if custom_script %}{{custom_script}}{% endif %}</textarea>
                             </span>                        
+                            {% else %}
+                            <p>Custom scripts are not enabled on this Dalton Controller.</p>
+                            {% endif %}
                         {% endif %}
 						{% if not sensor_tech.startswith('zeek') %}
 							<div style="display:block;width:100%;padding:0;margin-bottom:5px;margin-top:25px;font-size:21px;line-height:40px;color:#333;border:0;border-top:1px solid #e5e5e5">Ruleset</div>

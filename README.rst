@@ -1370,7 +1370,13 @@ Zeek
 
 Starting with Dalton version 3.2.0, Zeek as a sensor is supported. There is limited support in the API and
 configurations/rulesets cannot be changed at runtime from the UI. However, Zeek scripts can be
-added in the rulesets directory and will be executed with every run.
+added in the ``rulesets/zeek`` directory and will be executed with every run.
+
+Users can also submit custom Zeek scripts with a job, which are only used for that job. Since Zeek
+scripts can run arbitrary commands, this lets anyone who can submit a job execute code on the Zeek
+agents, and so it is disabled by default. If everyone who can access your Dalton instance is
+trusted, it can be enabled by setting ``enable_custom_zeek_scripts = True`` in ``dalton.conf`` and
+rebuilding the controller.
 
 
 CyberChef
