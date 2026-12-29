@@ -1670,6 +1670,17 @@ def clean_filename(filename):
     return re.sub(r"[^a-zA-Z0-9\_\-\.]", "_", filename)
 
 
+def ensure_pcap_extension(filename):
+    """Append '.pcap' to filename if it doesn't have a packet capture extension.
+
+    Submitted files end up in the job zip file so this prevents them from
+    posing as other members of it, e.g. 'manifest.json'.
+    """
+    if os.path.splitext(filename)[1].lower() not in [".pcap", ".pcapng", ".cap"]:
+        filename = f"{filename}.pcap"
+    return filename
+
+
 def handle_dup_names(filename, pcap_files, job_id, dupcount):
     """Handle duplicate filenames.
 
@@ -1793,6 +1804,7 @@ def extract_pcaps(archivename, pcap_files, job_id, dupcount):
         # gzipped file
         try:
             filename = os.path.basename(os.path.splitext(archivename)[0])
+            filename = ensure_pcap_extension(filename)
             logger.debug("Decompressing gzipped file '%s'" % filename)
             with gzip.open(archivename, "rb") as gz:
                 filename = handle_dup_names(filename, pcap_files, job_id, dupcount)
@@ -1816,6 +1828,7 @@ def extract_pcaps(archivename, pcap_files, job_id, dupcount):
         # bzip2 file
         try:
             filename = os.path.basename(os.path.splitext(archivename)[0])
+            filename = ensure_pcap_extension(filename)
             logger.debug("Decompressing bzip2 file '%s'" % filename)
             with bz2.BZ2File(archivename, "rb") as bz:
                 filename = handle_dup_names(filename, pcap_files, job_id, dupcount)
@@ -2952,6 +2965,7 @@ def page_coverage_summary():
                 )
             zf_path = os.path.join(f"{JOB_STORAGE_PATH}", f"{jid}.zip")
             zf = zipfile.ZipFile(zf_path, mode="w")
+            zf_complete = False
             try:
                 if bSplitCap:
                     zf.write(
@@ -3123,8 +3137,12 @@ def page_coverage_summary():
                 f.close()
 
                 zf.write(manifest_path, arcname="manifest.json")
+                zf_complete = True
             finally:
                 zf.close()
+                if not zf_complete:
+                    # job was rejected; don't leave a partial zip file behind
+                    os.unlink(zf_path)
 
             logger.debug(
                 "Dalton in page_coverage_summary(): created job zip file %s for user %s"
