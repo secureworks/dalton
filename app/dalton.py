@@ -665,6 +665,9 @@ def get_engine_conf_file(sensor):
             # 'sensor' variable format example: suricata/5.0.0/mycustomfilename
             (engine, version, custom_config) = sensor.split("/", 2)
             epath = os.path.join(CONF_STORAGE_PATH, clean_path(engine))
+            # normalize before checking the filesystem so that this can't be used
+            # to determine the existence of files outside of the engine directory
+            custom_config = clean_path(custom_config)
             if os.path.isfile(os.path.join(epath, "%s" % custom_config)):
                 conf_file = "%s" % custom_config
             elif os.path.isfile(os.path.join(epath, "%s.yaml" % custom_config)):
@@ -674,7 +677,7 @@ def get_engine_conf_file(sensor):
             elif os.path.isfile(os.path.join(epath, "%s.conf" % custom_config)):
                 conf_file = "%s.conf" % custom_config
             if conf_file:
-                conf_file = os.path.join(epath, clean_path(conf_file))
+                conf_file = os.path.join(epath, conf_file)
                 logger.debug(f"Found custom config file: '{conf_file}'")
             else:
                 logger.error(f"Unable to find custom config file '{custom_config}'")

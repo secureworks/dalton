@@ -1,7 +1,9 @@
 """Unit tests for dalton module."""
 
 import json
+import os
 import random
+import tempfile
 import unittest
 from unittest import mock
 
@@ -131,6 +133,43 @@ class TestDalton(unittest.TestCase):
             res.data.decode(),
         )
         self.assertEqual("Error", res.headers["X-Dalton-Webapp"])
+
+    def test_request_engine_conf_path_traversal(self):
+        """Files outside of the engine config directory must be treated the same
+        whether or not they exist.
+
+        Issue #268
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            conf_dir = os.path.join(tmpdir, "engine-configs")
+            os.makedirs(os.path.join(conf_dir, "suricata"))
+            for name in ("secret", "secret.yaml", "secret.yml", "secret.conf"):
+                # one file per directory so each extension check is exercised
+                os.makedirs(os.path.join(tmpdir, f"dir-{name}"))
+                with open(os.path.join(tmpdir, f"dir-{name}", name), "w") as fh:
+                    fh.write("do not leak")
+            with open(os.path.join(conf_dir, "suricata", "custom.yaml"), "w") as fh:
+                fh.write("custom: config")
+
+            def get_conf(custom_config):
+                res = self.client.get(
+                    "/dalton/controller_api/request_engine_conf",
+                    query_string={"sensor": f"suricata/7.0.0/{custom_config}"},
+                )
+                self.assertEqual(res.status_code, 200)
+                return res.data.decode()
+
+            with mock.patch("app.dalton.CONF_STORAGE_PATH", conf_dir):
+                for name in ("secret", "secret.yaml", "secret.yml", "secret.conf"):
+                    for prefix in ("../..", tmpdir):
+                        path = f"{prefix}/dir-{name}/secret"
+                        with self.subTest(path=path, name=name):
+                            self.assertIn(
+                                "Unable to find custom config file", get_conf(path)
+                            )
+                # legitimate custom configs still work, with and without extension
+                self.assertEqual(get_conf("custom"), "custom: config")
+                self.assertEqual(get_conf("custom.yaml"), "custom: config")
 
     @mock.patch("app.dalton.get_redis")
     def test_queue_json_api_empty(self, get_redis):
