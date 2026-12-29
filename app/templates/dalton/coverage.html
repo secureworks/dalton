@@ -378,9 +378,9 @@
 							<div style="display:block;width:100%;padding:0;margin-bottom:5px;font-size:21px;line-height:40px;color:#333;border:0;">Packet Captures</div>
                             <p>Please specify a packet capture (libpcap). Depending on the engine, pcapng format may be supported as well.</p>
                             {% if fspcap %}
-                                <input type="text" name="fspcap" id="fspcap" readonly="readonly" value={{fspcap}}><p/>
+                                <input type="text" name="fspcap" id="fspcap" readonly="readonly" value="{{fspcap}}"><p/>
                             {% elif manifest %}
-                                <input type="text" name="job-zip" id="job-zip" readonly="readonly" value={{manifest['id'] + '.zip'}}><p/>
+                                <input type="text" name="job-zip" id="job-zip" readonly="readonly" value="{{manifest['id'] + '.zip'}}"><p/>
                             {% endif %}
                             {% for n in range(max_pcaps|int) %}
                                 {% if n != 0 %}
