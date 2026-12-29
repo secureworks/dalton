@@ -2,6 +2,24 @@
 Dalton Changelog
 ****************
 
+5.1.0 (2026-12-28)
+##################
+
+* **Upgrade note:** custom Zeek scripts submitted with a job are now disabled by
+  default. To continue using them, set ``enable_custom_zeek_scripts = True`` in
+  ``dalton.conf`` and rebuild the controller. Only do this if everyone who can
+  access Dalton is trusted, since Zeek scripts can run arbitrary commands on the
+  Zeek agents. Zeek agents must also be rebuilt; older agents ignore custom
+  scripts submitted to this version of the controller
+* Security: custom Zeek scripts are now disabled by default and, when enabled,
+  only used for the job they were submitted with. Scripts left in the shared
+  ``rulesets/zeek`` directory by earlier versions (``uiupload.zeek`` and
+  ``uiwrite.zeek``) are removed when the controller starts (#267, #270)
+* Security: fix path traversal in ``request_engine_conf`` that revealed whether
+  arbitrary files existed on the controller (#268, #271)
+* Security: fix stored cross-site scripting on the job page (#269, #272)
+* Bump dalton-agent version to 4.1.0
+
 5.0.1 (2026-11-22)
 ##################
 
