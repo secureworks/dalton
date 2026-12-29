@@ -1474,7 +1474,7 @@ def process_performance_logs():
 # ************************
 # **** Zeek Functions ****
 # ************************
-def run_zeek(json_logs):
+def run_zeek(json_logs, job_scripts):
     print_debug("run_zeek() called")
     zeek_command = "cd %s && %s -C -r %s" % (
         IDS_LOG_DIRECTORY,
@@ -1495,6 +1495,10 @@ def run_zeek(json_logs):
         > 0
     ):
         zeek_command += " /opt/dalton-agent/zeek_scripts/*"
+
+    # custom scripts submitted with, and only used for, this job
+    for script in job_scripts:
+        zeek_command += " %s" % os.path.join(JOB_DIRECTORY, script)
 
     print_msg("Starting Zeek and Running Pcap(s)...")
     print_debug("Running Zeek with the following command command:\n%s" % zeek_command)
@@ -1863,7 +1867,13 @@ def submit_job(job_id, job_directory):
 
     elif SENSOR_ENGINE.startswith("zeek"):
         # this section applies only to Zeek sensors
-        run_zeek(JOB_ZEEK_JSON)
+        # filenames set by the controller when it builds the job
+        job_scripts = []
+        if manifest_data[0].get("custom-script-file"):
+            job_scripts.append("uiupload.zeek")
+        if manifest_data[0].get("custom-script-write"):
+            job_scripts.append("uiwrite.zeek")
+        run_zeek(JOB_ZEEK_JSON, job_scripts)
 
         # process zeek alerts
         zeek_other_logs = process_zeek_logs()
